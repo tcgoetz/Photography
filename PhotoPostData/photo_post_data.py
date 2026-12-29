@@ -49,15 +49,15 @@ keywords_to_hastags_map = {
     "foliage": "#Foliage",
     "flower": "#Flower #BloomScrolling",
     "flowers": "#Flowers #BloomScrolling",
-    "garden": "#Garden #GardenPhotography",
+    "garden": "#Garden #GardenPhotography @gardening@pixelfed.social",
     "goldenhour": "#GoldenHour",
     "hdr": "#hdr",
-    "hiking": "#Hiking #OptOutside #GetOutside @Hiking@lemmy.world",
+    "hiking": "#Hiking #OptOutside #GetOutside @Hiking@lemmy.world @hiking@pixelfed.social",
     "historic": "#Historic",
     "insect": "#BugScrolling",
     "kayak": "#Paddling",
     "lake": "#Lake",
-    "landscape": "#LandscapePhotography",
+    "landscape": "#LandscapePhotography @landscapes@pixelfed.social",
     "lichen": "#LichenSubscribe",
     "lighthouse": "#Lighthouse",
     "macro": "#MacroPhotography",
@@ -92,7 +92,7 @@ keywords_to_hastags_map = {
     "waterfall": "#Waterfall",
     "waves": "#Waves",
     "weather": "#Weather",
-    "wildlife": "#WildLifePhotography",
+    "wildlife": "#WildLifePhotography @wildlife@pixelfed.social",
     "winter": "#Winter",
     "wmnf": "#WhiteMountainNationalForest"
 }
@@ -166,6 +166,7 @@ keyword_conditional_map = {
     "patterns": [(IsDay(DayName.Tuesday), "#TextureTuesday")],
     "road": [(IsDay(DayName.Monday), "#MotoringMonday")],
     "ship": [(IsDay(DayName.Saturday), "#ShipSaturday #SchiffsSamstag")],
+    "shithawk": [(IsDay(DayName.Saturday), "#ShithawkSaturday")],
     "sky": [(IsDay(DayName.Saturday), "#SkySaturday")],
     "storm": [(IsDay(DayName.Thursday), "#ThunderThursday")],
     "texture": [(IsDay(DayName.Tuesday), "#TextureTuesday")],
@@ -305,11 +306,12 @@ def main(argv):
     parser.add_argument("-d", "--data", help="Include photo data", action="store_true", default=False)
     parser.add_argument("-t", "--tags", help="Include photo tags", action="store_true", default=False)
     parser.add_argument("-z", "--mapzoom", help="Zoom level for OSM map link.", type=int, default=17)
-    parser.add_argument("-p", "--dump", help="Dumpp image EXIF, IPTC, and XMP data.", action="store_true", default=False)
+    parser.add_argument("-u", "--dump", help="Dumpp image EXIF, IPTC, and XMP data.", action="store_true", default=False)
     parser.add_argument("-g", "--gps", help="Add OSM link using gps coordinates from EXIF.", action="store_true", default=False)
     parser.add_argument("-c", "--critique", help="Request critiques.", action="store_true", default=False)
     parser.add_argument("-a", "--alttxt", help="Output ALT text from XMP.", action="store_true", default=False)
     parser.add_argument("-r", "--copyright", help="Output copyright notice based on IPTC copyright data.", action="store_true", default=False)
+    parser.add_argument("-p", "--pixelfed", help="Format for PixelFed.", action="store_true", default=False)
     parser.add_argument("-n", "--noai", help="Add text to the copyright notice to forbid use in training AIs.", action="store_true", default=False)
     parser.add_argument("-v", "--verbose", help="Echo output to the screen.", action="store_true", default=False)
     args = parser.parse_args()
@@ -431,25 +433,30 @@ def main(argv):
         if not focal_length_35mm_equiv:
             if camera_crop_factor:
                 focal_length_35mm_equiv = int(focal_length_int * camera_crop_factor)
-        posting_notes +=  f"Date and time: {when_taken}\n"
+        if not args.pixelfed:
+            posting_notes +=  f"Date and time: {when_taken}\n"
         if args.gps and not private_place:
             lat = gps_degrees_mins_secs_to_decimal(metadata.get_exif('GPSLatitude'), metadata.get_exif('GPSLatitudeRef'))
             long = gps_degrees_mins_secs_to_decimal(metadata.get_exif('GPSLongitude'), metadata.get_exif('GPSLongitudeRef'))
             if lat and long:
-                posting_notes += f"Location: https://www.openstreetmap.org/?mlat={lat}&mlon={long}#map={args.mapzoom}/{lat}/{long}\n"
+                posting_notes += f"Map: https://www.openstreetmap.org/?mlat={lat}&mlon={long}#map={args.mapzoom}/{lat}/{long}\n"
             altitude_meters = metadata.get_exif('GPSAltitude')
             if altitude_meters:
-                altitude_feet = altitude_meters * 3.28084
+                altitude_feet = int(altitude_meters * 3.28084)
                 posting_notes += f"Altitude: {altitude_feet} feet ({altitude_meters} meters)\n"
-        posting_notes += f"Camera: {camera}\n"
-        posting_notes += f"Lens: {lens}\n"
-        posting_notes += f"Exposure: {shutter_speed}s @ f/{metadata.get_exif('FNumber')}\n"
-        posting_notes += f"Focal length: {focal_length}\n"
-        if focal_length_35mm_equiv:
-            posting_notes += f"35mm equivalent focal length: {focal_length_35mm_equiv}mm\n"
-        posting_notes += f"ISO: {metadata.get_exif('ISO')}\n"
-        posting_notes += f"Flash: {boolean_to_yes_no[flash > 0]}\n"
-        posting_notes += f"Tripod: {boolean_to_yes_no[tripod]}\n\n"
+        if args.pixelfed:
+            pixelfed_username = config.get('pixelfed_username', "pixelfed_username")
+            posting_notes += f"Camera, exposure, and location information available on PixelFed (original instance): https://pixelfed.social/p/{pixelfed_username}/photo_id\n\n"
+        else:
+            posting_notes += f"Camera: {camera}\n"
+            posting_notes += f"Lens: {lens}\n"
+            posting_notes += f"Exposure: {shutter_speed}s @ f/{metadata.get_exif('FNumber')}\n"
+            posting_notes += f"Focal length: {focal_length}\n"
+            if focal_length_35mm_equiv:
+                posting_notes += f"35mm equivalent focal length: {focal_length_35mm_equiv}mm\n"
+            posting_notes += f"ISO: {metadata.get_exif('ISO')}\n"
+            posting_notes += f"Flash: {boolean_to_yes_no[flash > 0]}\n"
+            posting_notes += f"Tripod: {boolean_to_yes_no[tripod]}\n\n"
 
     if args.tags:
         posting_notes += hash_tags
